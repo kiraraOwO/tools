@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google云端硬盘视频转写内容提取工具</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        label {
+            min-width: 100px;
+            font-weight: bold;
+            color: #555;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            resize: vertical;
+            font-family: monospace;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        .btn-primary {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #45a049;
+        }
+        .btn-secondary {
+            background-color: #2196F3;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #1976D2;
+        }
+        .btn-danger {
+            background-color: #f44336;
+            color: white;
+        }
+        .btn-danger:hover {
+            background-color: #d32f2f;
+        }
+        .result-container {
+            margin-top: 20px;
+        }
+        .status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            background-color: #e7f3fe;
+            border-left: 4px solid #2196F3;
+            display: none;
+        }
+        
+        /* 使用说明样式 */
+        .guide-section {
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 2px solid #ddd;
+        }
+        .guide-title {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+            font-size: 1.5em;
+        }
+        .guide-container {
+            display: flex;
+            gap: 30px;
+            justify-content: space-between;
+        }
+        .guide-step {
+            flex: 1;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+        .step-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .step-number {
+            width: 40px;
+            height: 40px;
+            background-color: #4CAF50;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2em;
+            margin-right: 15px;
+        }
+        .step-title {
+            font-weight: bold;
+            color: #333;
+            font-size: 1.1em;
+        }
+        .step-content {
+            color: #555;
+            line-height: 1.8;
+            margin-bottom: 15px;
+        }
+        .video-container {
+            width: 100%;
+            height: 200px;
+            background-color: #000;
+            border-radius: 4px;
+            overflow: hidden;
+            cursor: pointer;
+            position: relative;
+            margin-top: auto;
+        }
+        .video-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            /* 隐藏小窗视频控件 */
+            pointer-events: none;
+        }
+        .video-container::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        /* 视频遮罩层 */
+        .video-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .video-overlay.active {
+            display: flex;
+        }
+        .video-fullscreen {
+            width: 80%;
+            max-width: 1200px;
+            max-height: 80vh;
+            position: relative;
+        }
+        .video-fullscreen video {
+            width: 100%;
+            height: auto;
+            max-height: 80vh;
+            border-radius: 8px;
+        }
+        .video-close {
+            position: absolute;
+            top: -40px;
+            right: 0;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            font-size: 24px;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .video-close:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        /* 全局播放/暂停按钮 */
+        .global-play-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: #333;
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+        .global-play-btn:hover {
+            background: #555;
+        }
+        
+        /* 响应式布局 */
+        @media (max-width: 768px) {
+            .guide-container {
+                flex-direction: column;
+            }
+            .guide-step {
+                margin-bottom: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Google云端硬盘视频转写内容提取工具</h1>
+        
+        <div class="input-group">
+            <label for="htmlInput">原始HTML内容:</label>
+        </div>
+        <textarea id="htmlInput" placeholder="请粘贴HTML内容..."></textarea>
+        
+        <div class="input-group">
+            <label for="className">Class名:</label>
+            <input type="text" id="className" value="wyBDIb" placeholder="请输入要提取的class名">
+        </div>
+        
+        <div class="btn-group">
+            <button class="btn-primary" onclick="extractText()">提取文本</button>
+            <button class="btn-secondary" onclick="copyResult()">复制结果</button>
+            <button class="btn-danger" onclick="clearAll()">清空所有</button>
+        </div>
+        
+        <div class="result-container">
+            <div class="input-group">
+                <label for="result">提取结果:</label>
+            </div>
+            <textarea id="result" placeholder="提取结果将显示在这里..." readonly></textarea>
+        </div>
+        
+        <div class="status" id="status"></div>
+    </div>
+    
+    <!-- 使用说明部分 -->
+    <div class="guide-section">
+        <h2 class="guide-title">使用说明</h2>
+        <div class="guide-container">
+            <div class="guide-step">
+                <div class="step-header">
+                    <div class="step-number">1</div>
+                    <div class="step-title">打开视频转写内容</div>
+                </div>
+                <div class="step-content">
+                    点开视频，在播放后点击左上角的"转写内容"按钮，打开转写内容面板。
+                </div>
+                <div class="video-container" onclick="openVideo(this)">
+                    <video src="1.mp4" muted loop autoplay onerror="this.parentElement.innerHTML='<div style=\'display:flex;align-items:center;justify-content:center;height:100%;color:#999;font-style:italic;\'>Step1 video</div>';"></video>
+                </div>
+            </div>
+            
+            <div class="guide-step">
+                <div class="step-header">
+                    <div class="step-number">2</div>
+                    <div class="step-title">选择转写内容元素</div>
+                </div>
+                <div class="step-content">
+                    打开浏览器控制台（F12），点击左上角的"选择元素"按钮，然后选中右边的转写内容区域。
+                </div>
+                <div class="video-container" onclick="openVideo(this)">
+                    <video src="2.mp4" muted loop autoplay onerror="this.parentElement.innerHTML='<div style=\'display:flex;align-items:center;justify-content:center;height:100%;color:#999;font-style:italic;\'>Step2 video</div>';"></video>
+                </div>
+            </div>
+            
+            <div class="guide-step">
+                <div class="step-header">
+                    <div class="step-number">3</div>
+                    <div class="step-title">复制HTML内容</div>
+                </div>
+                <div class="step-content">
+                    在控制台找到整个转写内容的div盒子，右键点击选择"以HTML格式修改"，然后全选内容并复制粘贴到上方的输入框中。
+                </div>
+                <div class="video-container" onclick="openVideo(this)">
+                    <video src="3.mp4" muted loop autoplay onerror="this.parentElement.innerHTML='<div style=\'display:flex;align-items:center;justify-content:center;height:100%;color:#999;font-style:italic;\'>Step3 video</div>';"></video>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 全局播放/暂停按钮 -->
+    <button class="global-play-btn" id="globalPlayBtn" onclick="toggleGlobalPlay()" title="暂停/播放">⏸</button>
+
+    <!-- 视频放大遮罩层 -->
+    <div class="video-overlay" id="videoOverlay">
+        <div class="video-fullscreen">
+            <button class="video-close" onclick="closeVideo(event)">×</button>
+            <video id="fullscreenVideo" controls loop></video>
+        </div>
+    </div>
+
+    <script>
+        // 提取文本函数
+        function extractText() {
+            const htmlContent = document.getElementById('htmlInput').value;
+            const className = document.getElementById('className').value.trim();
+            
+            if (!htmlContent) {
+                showStatus('请输入HTML内容', 'error');
+                return;
+            }
+            
+            if (!className) {
+                showStatus('请输入class名', 'error');
+                return;
+            }
+            
+            try {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(htmlContent, 'text/html');
+                const elements = doc.getElementsByClassName(className);
+                
+                if (elements.length === 0) {
+                    showStatus(`未找到class="${className}"的元素`, 'warning');
+                    document.getElementById('result').value = '';
+                    return;
+                }
+                
+                let result = '';
+                for (let i = 0; i < elements.length; i++) {
+                    const text = elements[i].textContent.trim();
+                    if (text) {
+                        result += text + '\n';
+                    }
+                }
+                
+                document.getElementById('result').value = result.trim();
+                showStatus(`成功提取 ${elements.length} 个元素`, 'success');
+            } catch (error) {
+                showStatus('HTML解析错误: ' + error.message, 'error');
+            }
+        }
+        
+        // 复制结果函数
+        function copyResult() {
+            const resultTextarea = document.getElementById('result');
+            const result = resultTextarea.value;
+            
+            if (!result) {
+                showStatus('没有内容可复制', 'warning');
+                return;
+            }
+            
+            navigator.clipboard.writeText(result)
+                .then(() => {
+                    showStatus('内容已复制到剪贴板', 'success');
+                })
+                .catch(err => {
+                    // 备用复制方法
+                    resultTextarea.select();
+                    document.execCommand('copy');
+                    showStatus('内容已复制到剪贴板', 'success');
+                });
+        }
+        
+        // 清空所有函数
+        function clearAll() {
+            document.getElementById('htmlInput').value = '';
+            document.getElementById('className').value = 'wyBDIb';
+            document.getElementById('result').value = '';
+            hideStatus();
+        }
+        
+        // 显示状态信息
+        function showStatus(message, type) {
+            const statusElement = document.getElementById('status');
+            statusElement.textContent = message;
+            statusElement.style.display = 'block';
+            
+            // 根据类型设置样式
+            statusElement.style.backgroundColor = '#e7f3fe';
+            statusElement.style.borderLeftColor = '#2196F3';
+            
+            if (type === 'success') {
+                statusElement.style.backgroundColor = '#e8f5e8';
+                statusElement.style.borderLeftColor = '#4CAF50';
+            } else if (type === 'error') {
+                statusElement.style.backgroundColor = '#ffebee';
+                statusElement.style.borderLeftColor = '#f44336';
+            } else if (type === 'warning') {
+                statusElement.style.backgroundColor = '#fff8e1';
+                statusElement.style.borderLeftColor = '#ff9800';
+            }
+            
+            // 3秒后自动隐藏
+            setTimeout(hideStatus, 3000);
+        }
+        
+        // 隐藏状态信息
+        function hideStatus() {
+            document.getElementById('status').style.display = 'none';
+        }
+        
+        // 打开视频放大
+        function openVideo(container) {
+            const video = container.querySelector('video');
+            const overlay = document.getElementById('videoOverlay');
+            const fullscreenVideo = document.getElementById('fullscreenVideo');
+            
+            // 设置全屏视频源
+            fullscreenVideo.src = video.src;
+            
+            // 显示遮罩层
+            overlay.classList.add('active');
+            
+            // 等待视频加载完成后设置时间并播放
+            fullscreenVideo.onloadedmetadata = function() {
+                fullscreenVideo.currentTime = video.currentTime;
+                fullscreenVideo.play();
+            };
+            
+            // 禁止背景滚动
+            document.body.style.overflow = 'hidden';
+        }
+        
+        // 关闭视频放大
+        function closeVideo(event) {
+            if (event) {
+                event.stopPropagation();
+            }
+            const overlay = document.getElementById('videoOverlay');
+            const fullscreenVideo = document.getElementById('fullscreenVideo');
+            
+            // 暂停全屏视频
+            fullscreenVideo.pause();
+            fullscreenVideo.currentTime = 0;
+            fullscreenVideo.src = '';
+            
+            // 隐藏遮罩层
+            overlay.classList.remove('active');
+            
+            // 恢复背景滚动
+            document.body.style.overflow = '';
+            
+            // 恢复视口内小窗视频播放（尊重全局暂停状态）
+            if (!globalPaused) {
+                const videos = document.querySelectorAll('.video-container video');
+                videos.forEach(video => {
+                    const rect = video.getBoundingClientRect();
+                    if (rect.top < window.innerHeight && rect.bottom > 0) {
+                        video.play();
+                    }
+                });
+            }
+        }
+        
+        // 点击遮罩层关闭视频
+        document.getElementById('videoOverlay').addEventListener('click', function(e) {
+            // 只有点击遮罩层本身才关闭，点击视频或控件不关闭
+            if (e.target === this || e.target.classList.contains('video-fullscreen')) {
+                closeVideo(e);
+            }
+        });
+        
+        // ESC键关闭视频
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const overlay = document.getElementById('videoOverlay');
+                if (overlay.classList.contains('active')) {
+                    closeVideo(e);
+                }
+            }
+        });
+        
+        // 全局播放状态：false=播放中，true=已暂停
+        let globalPaused = false;
+
+        // 切换全局播放/暂停
+        function toggleGlobalPlay() {
+            globalPaused = !globalPaused;
+            const btn = document.getElementById('globalPlayBtn');
+            const videos = document.querySelectorAll('.video-container video');
+
+            if (globalPaused) {
+                btn.textContent = '▶';
+                videos.forEach(v => v.pause());
+            } else {
+                btn.textContent = '⏸';
+                videos.forEach(v => {
+                    // 只恢复视口内可见的视频
+                    const rect = v.getBoundingClientRect();
+                    if (rect.top < window.innerHeight && rect.bottom > 0) {
+                        v.play();
+                    }
+                });
+            }
+        }
+
+        // 页面加载时初始化
+        window.onload = function() {
+            document.getElementById('htmlInput').focus();
+
+            // IntersectionObserver：视频进出视口时自动播放/暂停
+            const observer = new IntersectionObserver(entries => {
+                entries.forEach(entry => {
+                    const video = entry.target;
+                    if (entry.isIntersecting) {
+                        if (!globalPaused) video.play();
+                    } else {
+                        video.pause();
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            document.querySelectorAll('.video-container video').forEach(video => {
+                observer.observe(video);
+            });
+        };
+    </script>
+</body>
+</html>
